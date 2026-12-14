@@ -51,6 +51,12 @@ func NewManager(cfg *config.Config) (*Manager, error) {
 	}
 	m.deployers[model.DeployNginx] = nginx
 
+	ossDeployer, err := NewOSSDeployer(cfg)
+	if err != nil {
+		return nil, err
+	}
+	m.deployers[model.DeployOSS] = ossDeployer
+
 	return m, nil
 }
 

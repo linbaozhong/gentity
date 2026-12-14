@@ -9,18 +9,16 @@ import (
 
 	"github.com/aliyun/alibaba-cloud-sdk-go/sdk"
 	"github.com/aliyun/alibaba-cloud-sdk-go/sdk/requests"
-	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss"
-	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
 
 	"lets/internal/config"
 	"lets/internal/model"
 )
 
-// NginxDeployer ECS 上的 Nginx 部署：OSS 私有 bucket 中转 + 云助手远程执行
+// NginxDeployer ECS 上的 Nginx 部署：云助手下载 agent → agent 用 RAM 角色从 CAS 读证书 → 部署
+// 私钥不经过 OSS 中转，只在 CAS 与 ECS 内存/磁盘（0600）中流转。
 type NginxDeployer struct {
 	cfg       *config.Config
 	ecsClient *sdk.Client
-	ossClient *oss.Client
 }
 
 func NewNginxDeployer(cfg *config.Config) (*NginxDeployer, error) {
@@ -28,19 +26,18 @@ func NewNginxDeployer(cfg *config.Config) (*NginxDeployer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create ECS sdk client: %w", err)
 	}
-	ossCfg := oss.LoadDefaultConfig().
-		WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.Aliyun.AccessKeyID, cfg.Aliyun.AccessKeySecret, "")).
-		WithRegion(cfg.Aliyun.Region)
-	return &NginxDeployer{
-		cfg:       cfg,
-		ecsClient: ecsClient,
-		ossClient: oss.NewClient(ossCfg),
-	}, nil
+	return &NginxDeployer{cfg: cfg, ecsClient: ecsClient}, nil
 }
 
 func (d *NginxDeployer) Type() string { return model.DeployNginx }
 
 func (d *NginxDeployer) Deploy(ctx context.Context, target *model.DeployTarget, cert *CertPayload) error {
+	if d.cfg.Aliyun.ECS.AgentBinaryURL == "" {
+		return fmt.Errorf("ECS agent_binary_url not configured")
+	}
+	if cert.CASCertID == "" {
+		return fmt.Errorf("CAS cert ID required for nginx deploy (agent fetches from CAS)")
+	}
 	regionID := target.RegionID
 	if regionID == "" {
 		regionID = d.cfg.Aliyun.Region
@@ -50,118 +47,49 @@ func (d *NginxDeployer) Deploy(ctx context.Context, target *model.DeployTarget, 
 		nginxPath = fmt.Sprintf("/etc/nginx/ssl/%s", cert.Domain)
 	}
 
-	// 1. 生成 OSS 临时路径（每个域名独立，含时间戳）
-	prefix := strings.Trim(d.cfg.Aliyun.OSS.PrivatePrefix, "/")
-	baseKey := fmt.Sprintf("%s/%s/%d", prefix, cert.Domain, time.Now().UnixMilli())
-	certKey := baseKey + "/fullchain.pem"
-	keyKey := baseKey + "/privkey.pem"
-
-	// 2. 上传证书链和私钥到私有 bucket
-	if err := d.putObject(ctx, certKey, []byte(cert.Certificate)); err != nil {
-		return err
-	}
-	if err := d.putObject(ctx, keyKey, []byte(cert.PrivateKey)); err != nil {
-		// 清理已上传的证书
-		_ = d.deleteObject(ctx, certKey)
-		return err
-	}
-	// 函数结束无论如何都清理临时文件
-	defer func() {
-		_ = d.deleteObject(ctx, certKey)
-		_ = d.deleteObject(ctx, keyKey)
-	}()
-
-	// 3. 通过 ECS 云助手下发部署脚本
-	script := d.buildDeployScript(certKey, keyKey, nginxPath, regionID, cert.Domain)
+	// 通过云助手下发脚本：下载 agent → 执行 agent（agent 从 CAS 读证书并部署）
+	script := d.buildDeployScript(cert.CASCertID, nginxPath, regionID)
 	invID, err := d.runCommand(ctx, target.ResourceID, regionID, script)
 	if err != nil {
 		return err
 	}
-
-	// 4. 轮询执行结果
 	return d.waitForInvocation(ctx, regionID, invID, target.ResourceID)
 }
 
-func (d *NginxDeployer) putObject(ctx context.Context, key string, data []byte) error {
-	_, err := d.ossClient.PutObject(ctx, &oss.PutObjectRequest{
-		Bucket:      oss.Ptr(d.cfg.Aliyun.OSS.PrivateBucket),
-		Key:         oss.Ptr(key),
-		Body:        bytesReader(data),
-		Acl:         oss.ObjectACLPrivate,
-		ContentType: oss.Ptr("application/octet-stream"),
-	})
-	if err != nil {
-		return fmt.Errorf("upload cert to private OSS (%s): %w", key, err)
-	}
-	return nil
-}
+// buildDeployScript 生成 ECS 上执行的脚本：下载 agent 二进制并执行。
+// agent 二进制本身非敏感，可放在公共 OSS/任意 HTTP 地址；证书私钥由 agent 通过 RAM 角色直接从 CAS 拉取。
+func (d *NginxDeployer) buildDeployScript(certID, nginxPath, region string) string {
+	agentURL := d.cfg.Aliyun.ECS.AgentBinaryURL
+	roleName := d.cfg.Aliyun.ECS.RamRoleName
+	nginxCmd := d.cfg.Aliyun.ECS.NginxCmd
+	agentBin := "/tmp/cert-agent"
 
-func (d *NginxDeployer) deleteObject(ctx context.Context, key string) error {
-	_, err := d.ossClient.DeleteObject(ctx, &oss.DeleteObjectRequest{
-		Bucket: oss.Ptr(d.cfg.Aliyun.OSS.PrivateBucket),
-		Key:    oss.Ptr(key),
-	})
-	return err
-}
-
-// buildDeployScript 生成在 ECS 上执行的部署脚本
-// 注意：ECS 实例需绑定 RAM 角色并授权 oss:GetObject 读取私有 bucket
-func (d *NginxDeployer) buildDeployScript(certKey, keyKey, nginxPath, region, domain string) string {
-	bucket := d.cfg.Aliyun.OSS.PrivateBucket
-	endpoint := fmt.Sprintf("oss-%s.aliyuncs.com", region)
 	return fmt.Sprintf(`#!/bin/bash
 set -euo pipefail
 
-CERT_KEY="%s"
-KEY_KEY="%s"
-BUCKET="%s"
-ENDPOINT="%s"
+AGENT_URL="%s"
+AGENT_BIN="%s"
+CERT_ID="%s"
+REGION="%s"
+ROLE="%s"
 NGINX_PATH="%s"
-TMP_DIR=$(mktemp -d)
-trap 'rm -rf "$TMP_DIR"' EXIT
+NGINX_CMD="%s"
 
-# 使用 ECS 实例 RAM 角色临时凭证从私有 OSS 下载（无需明文 AK）
-TOKEN=$(curl -sf "http://100.100.100.200/latest/meta-data/Ram/security-credentials/")
-ROLE_NAME=$(echo "$TOKEN" | head -1)
-CREDS=$(curl -sf "http://100.100.100.200/latest/meta-data/Ram/security-credentials/${ROLE_NAME}")
-AK=$(echo "$CREDS" | python3 -c 'import sys,json; print(json.load(sys.stdin)["AccessKeyId"])')
-SK=$(echo "$CREDS" | python3 -c 'import sys,json; print(json.load(sys.stdin)["AccessKeySecret"])')
-STS=$(echo "$CREDS" | python3 -c 'import sys,json; print(json.load(sys.stdin)["SecurityToken"])')
+# 1. 下载 agent 二进制（非敏感，公共地址）
+curl -fsSL "$AGENT_URL" -o "$AGENT_BIN.tmp" || { echo "ERROR: download agent failed"; exit 1; }
+chmod +x "$AGENT_BIN.tmp"
+mv "$AGENT_BIN.tmp" "$AGENT_BIN"
 
-# 使用 ossutil 下载（ECS 需预装 ossutil）
-ossutil -e "$ENDPOINT" -i "$AK" -k "$SK" --token "$STS" cp "oss://$BUCKET/$CERT_KEY" "$TMP_DIR/fullchain.pem" -f
-ossutil -e "$ENDPOINT" -i "$AK" -k "$SK" --token "$STS" cp "oss://$BUCKET/$KEY_KEY" "$TMP_DIR/privkey.pem" -f
+# 2. 执行 agent：用 ECS RAM 角色从 CAS 读证书并部署（含备份/回滚）
+"$AGENT_BIN" \
+  -cert-id "$CERT_ID" \
+  -region "$REGION" \
+  -role "$ROLE" \
+  -nginx-path "$NGINX_PATH" \
+  -nginx-cmd "$NGINX_CMD"
 
-# 校验证书与私钥匹配
-CERT_HASH=$(openssl x509 -noout -modulus -in "$TMP_DIR/fullchain.pem" | openssl md5)
-KEY_HASH=$(openssl rsa -noout -modulus -in "$TMP_DIR/privkey.pem" 2>/dev/null | openssl md5)
-if [ "$CERT_HASH" != "$KEY_HASH" ]; then
-  echo "ERROR: certificate and private key mismatch"
-  exit 1
-fi
-
-# 备份旧证书并原子替换
-mkdir -p "$NGINX_PATH"
-if [ -f "$NGINX_PATH/fullchain.pem" ]; then
-  cp "$NGINX_PATH/fullchain.pem" "$NGINX_PATH/fullchain.pem.bak"
-  cp "$NGINX_PATH/privkey.pem" "$NGINX_PATH/privkey.pem.bak"
-fi
-install -m 0644 "$TMP_DIR/fullchain.pem" "$NGINX_PATH/fullchain.pem"
-install -m 0600 "$TMP_DIR/privkey.pem" "$NGINX_PATH/privkey.pem"
-
-# 测试并 reload
-if ! nginx -t 2>&1; then
-  echo "ERROR: nginx config test failed, rolling back"
-  if [ -f "$NGINX_PATH/fullchain.pem.bak" ]; then
-    cp "$NGINX_PATH/fullchain.pem.bak" "$NGINX_PATH/fullchain.pem"
-    cp "$NGINX_PATH/privkey.pem.bak" "$NGINX_PATH/privkey.pem"
-  fi
-  exit 1
-fi
-nginx -s reload || systemctl reload nginx
-
-echo "SUCCESS: certificate deployed for %s"
-`, certKey, keyKey, bucket, endpoint, nginxPath, domain)
+echo "SUCCESS: certificate %s deployed via agent"
+`, agentURL, agentBin, certID, region, roleName, nginxPath, nginxCmd, certID)
 }
 
 func (d *NginxDeployer) runCommand(ctx context.Context, instanceID, regionID, script string) (string, error) {
@@ -236,7 +164,7 @@ func (d *NginxDeployer) waitForInvocation(ctx context.Context, regionID, invID, 
 				}
 				return nil
 			case "Failed", "Cancelled":
-				return fmt.Errorf("nginx deploy invocation %s: %s output=%s", r.Status, invID, r.Output)
+				return fmt.Errorf("nginx deploy invocation %s: %s output=%s", invID, r.Status, r.Output)
 			}
 		}
 		select {

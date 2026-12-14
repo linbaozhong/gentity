@@ -17,6 +17,8 @@ package ace
 import (
 	"context"
 	"database/sql"
+
+	"github.com/linbaozhong/gentity/pkg/ace/base"
 	"github.com/linbaozhong/gentity/pkg/log"
 )
 
@@ -24,7 +26,7 @@ type DeleteBuilder interface {
 	GetTableName() string
 	Wherer
 	// Delete 创建删除器,如果实例化时没有传入了DB，则此处必须传入DB
-	Delete(...Executer) Deleter
+	Delete(...base.Executer) Deleter
 }
 
 // Deleter 删除器
@@ -38,7 +40,7 @@ type delete struct {
 }
 
 // Delete 删除器
-func (o *orm) Delete(x ...Executer) Deleter {
+func (o *orm) Delete(x ...base.Executer) Deleter {
 	if len(x) > 0 {
 		o.x = x[0]
 	}

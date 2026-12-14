@@ -12,12 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package ace
+package base
 
 import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+
+	"github.com/linbaozhong/gentity/pkg/ace"
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/ace/reflectx"
 )
@@ -25,7 +27,7 @@ import (
 type (
 	Executer interface {
 		Mapper() *reflectx.Mapper
-		Transaction(ctx context.Context, f func(tx *Tx) (any, error)) (any, error)
+		Transaction(ctx context.Context, f func(tx *ace.Tx) (any, error)) (any, error)
 		PrepareContext(ctx context.Context, query string) (*sql.Stmt, error)
 		QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 		QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
@@ -34,14 +36,14 @@ type (
 		Dialect() dialect.Dialect
 		IsDB() bool
 
-		Table(a any, as ...string) Builder
-		Where(fns ...dialect.Condition) Builder
-		Distinct(cols ...dialect.Field) Builder
-		Cols(cols ...dialect.Field) Builder
-		PureCols(cols ...dialect.Field) Builder
-		Omit(cols ...dialect.Field) Builder
-		Func(fns ...dialect.Function) Builder
-		Set(fns ...dialect.Setter) Builder
+		Table(a any, as ...string) ace.Builder
+		Where(fns ...dialect.Condition) ace.Builder
+		Distinct(cols ...dialect.Field) ace.Builder
+		Cols(cols ...dialect.Field) ace.Builder
+		PureCols(cols ...dialect.Field) ace.Builder
+		Omit(cols ...dialect.Field) ace.Builder
+		Func(fns ...dialect.Function) ace.Builder
+		Set(fns ...dialect.Setter) ace.Builder
 	}
 )
 
@@ -50,9 +52,9 @@ type noRows struct{}
 var _ driver.Result = noRows{}
 
 func (noRows) LastInsertId() (int64, error) {
-	return 0, Err_ToSql
+	return 0, ace.Err_ToSql
 }
 
 func (noRows) RowsAffected() (int64, error) {
-	return 0, Err_ToSql
+	return 0, ace.Err_ToSql
 }

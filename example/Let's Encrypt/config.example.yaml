@@ -22,7 +22,7 @@ dns:
       access_key_id: ""        # 或用环境变量 LETS_DNS_ALIDNS_AK_ID
       access_key_secret: ""    # 或用环境变量 LETS_DNS_ALIDNS_AK_SECRET
       region: ""
-  # 域名 → 服务商映射（支持根域名和 *.根域名）
+  # 域名 → 服务商映射（支持根域名和 *.根域名），
   domains:
     "example.com": alidns
 
@@ -33,10 +33,14 @@ aliyun:
   cas:
     enabled: true
   oss:
-    private_bucket: "your-private-bucket"   # 私钥中转（私有）
-    private_prefix: "cert-transfer"
+    # 旧版私钥中转配置（已废弃，agent 方案直接从 CAS 读证书）
+    # private_bucket: "your-private-bucket"
+    # private_prefix: "cert-transfer"
   ecs:
     enabled: true
+    agent_binary_url: "https://your-bucket.oss-cn-hangzhou.aliyuncs.com/cert-agent"  # agent 二进制下载地址（非敏感，可公共读）
+    ram_role_name: "cert-manager-role"     # ECS 实例绑定的 RAM 角色（授权 cas:GetUserCertificateDetail）
+    nginx_cmd: "nginx"
 
 scheduler:
   enabled: true

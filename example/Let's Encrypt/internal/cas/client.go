@@ -38,13 +38,26 @@ type CertDetail struct {
 	PrivateKey string
 }
 
-// NewClient 创建 CAS 客户端
+// NewClient 创建 CAS 客户端（使用 AccessKey，供服务端使用）
 func NewClient(cfg *config.Config) (*Client, error) {
 	client, err := sdk.NewClientWithAccessKey(cfg.Aliyun.Region, cfg.Aliyun.AccessKeyID, cfg.Aliyun.AccessKeySecret)
 	if err != nil {
 		return nil, fmt.Errorf("create CAS sdk client: %w", err)
 	}
 	return &Client{cfg: cfg, client: client}, nil
+}
+
+// NewClientWithECSRole 创建 CAS 客户端（使用 ECS 实例 RAM 角色，供 ECS agent 使用）
+// roleName 为空时使用默认角色名
+func NewClientWithECSRole(regionID, roleName string) (*Client, error) {
+	if roleName == "" {
+		roleName = "cert-manager-role"
+	}
+	client, err := sdk.NewClientWithEcsRamRole(regionID, roleName)
+	if err != nil {
+		return nil, fmt.Errorf("create CAS client with ECS RAM role: %w", err)
+	}
+	return &Client{cfg: &config.Config{Aliyun: config.AliyunConfig{Region: regionID}}, client: client}, nil
 }
 
 // Upload 上传证书（含私钥）到 CAS，返回 CertId

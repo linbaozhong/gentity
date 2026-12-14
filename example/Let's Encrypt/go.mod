@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/aliyun/alibaba-cloud-sdk-go v1.61.668
-	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.5.3
+	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-acme/lego/v4 v4.35.2
 	gopkg.in/yaml.v3 v3.0.1

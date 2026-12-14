@@ -14,7 +14,11 @@
 
 package pool
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+
+	"github.com/linbaozhong/gentity/pkg/ace/base"
+)
 
 type (
 	// 定义一个私有类型，用于禁止拷贝
@@ -25,6 +29,7 @@ type (
 		// mu      sync.Mutex
 		// ace_put bool // 内部留用，禁止外部赋值
 		ace_put atomic.Bool
+		x       base.Executer
 	}
 
 	PoolModeler interface {
@@ -38,6 +43,16 @@ type (
 		get4Pool()
 	}
 )
+
+// SetExecuter 方法，用于设置执行器
+func (a *Model) SetDB(x base.Executer) {
+	a.x = x
+}
+
+// GetDB 方法，用于获取执行器
+func (a *Model) GetDB() base.Executer {
+	return a.x
+}
 
 // Put2Pool 方法，用于判断是否已经放入池中
 // 如果已经放入池中，返回 true，否则返回 false

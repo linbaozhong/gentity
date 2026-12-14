@@ -14,6 +14,7 @@ const (
 	DeployCDN   = "cdn"
 	DeploySLB   = "slb"
 	DeployNginx = "nginx"
+	DeployOSS   = "oss"
 )
 
 // DeployStatus 部署状态

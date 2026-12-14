@@ -63,13 +63,19 @@ type CASConfig struct {
 }
 
 type OSSConfig struct {
-	// 私有 bucket，用于 Nginx 证书私钥中转
+	// 兼容旧版：私有 bucket 用于私钥中转（新版本使用 CAS 直读，无需此配置）
 	PrivateBucket string `yaml:"private_bucket"`
 	PrivatePrefix string `yaml:"private_prefix"`
 }
 
 type ECSConfig struct {
 	Enabled bool `yaml:"enabled"`
+	// AgentBinaryURL 是 ECS agent 二进制的下载地址（可放公共 OSS，二进制本身非敏感）
+	AgentBinaryURL string `yaml:"agent_binary_url"`
+	// RamRoleName 是 ECS 实例绑定的 RAM 角色名（用于 agent 从 CAS 读证书）
+	RamRoleName string `yaml:"ram_role_name"`
+	// NginxCmd nginx 命令路径
+	NginxCmd string `yaml:"nginx_cmd"`
 }
 
 type SchedulerConfig struct {
@@ -142,6 +148,12 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Aliyun.OSS.PrivatePrefix == "" {
 		c.Aliyun.OSS.PrivatePrefix = "cert-transfer"
+	}
+	if c.Aliyun.ECS.RamRoleName == "" {
+		c.Aliyun.ECS.RamRoleName = "cert-manager-role"
+	}
+	if c.Aliyun.ECS.NginxCmd == "" {
+		c.Aliyun.ECS.NginxCmd = "nginx"
 	}
 }
 

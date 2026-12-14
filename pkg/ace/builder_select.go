@@ -19,6 +19,8 @@ import (
 	"database/sql"
 	"strings"
 
+	"github.com/linbaozhong/gentity/pkg/ace/base"
+
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 )
 
@@ -47,9 +49,9 @@ type SelectBuilder interface {
 	//   - 如果 Builder 已有 DB 连接，SetDB 会覆盖原有连接
 	//   - 确保传入的 DB 对象是有效的、已连接的实例
 	//   - 该方法主要用于灵活的场景，通常建议在 ace.New() 时直接传入 DB
-	SetDB(d Executer) Builder
-	// GetDB 获取当前数据库连接对象
-	GetDB() Executer
+	// SetDB(d base.Executer) Builder
+	// // GetDB 获取当前数据库连接对象
+	// GetDB() base.Executer
 	// Table 设置查询的表名或数据源
 	//
 	// 该方法是构建 SQL 查询的起点，用于指定要查询的数据来源。
@@ -704,7 +706,7 @@ type SelectBuilder interface {
 	//   - Select() 会锁定当前的查询配置，后续的修改不会影响本次查询
 	//   - 每次调用 Select() 都会创建一个新的 Selecter 实例
 	//   - Selecter 执行完成后会自动释放 Builder 资源
-	Select(...Executer) Selecter
+	Select(...base.Executer) Selecter
 }
 
 type Selecter interface {
@@ -749,9 +751,9 @@ type read struct {
 }
 
 // Select 创建查询器
-func (o *orm) Select(x ...Executer) Selecter {
+func (o *orm) Select(x ...base.Executer) Selecter {
 	if len(x) > 0 {
-		o.x = x[0]
+		o.SetDB(x[0])
 	}
 	return &read{
 		orm: o,
@@ -800,7 +802,7 @@ func (s *read) Get(ctx context.Context, dest any) error {
 
 	// 如果 dest 实现了 Modeler 接口，直接调用 AssignPtr 方法，并 scan 数据
 	// 否则，调用 scanAny 方法
-	r := &Row{rows: rows, err: err, Mapper: s.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: s.GetDB().Mapper()}
 	if d, ok := dest.(dialect.Modeler); ok {
 		vals := d.AssignPtr(s.GetCols()...)
 		return r.Scan(vals...)
@@ -839,7 +841,7 @@ func (s *read) Map(ctx context.Context) (map[string]any, error) {
 	}
 	defer rows.Close()
 
-	r := &Row{rows: rows, err: err, Mapper: s.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: s.GetDB().Mapper()}
 	dest := make(map[string]any)
 	err = r.MapScan(dest)
 	if err != nil {
@@ -860,7 +862,7 @@ func (s *read) Maps(ctx context.Context) ([]map[string]any, error) {
 		return nil, err
 	}
 
-	rs := &Rows{Rows: rows, Mapper: s.x.Mapper()}
+	rs := &Rows{Rows: rows, Mapper: s.GetDB().Mapper()}
 	defer rs.Close()
 
 	dests := make([]map[string]any, 0)
@@ -891,7 +893,7 @@ func (s *read) Slice(ctx context.Context) ([]any, error) {
 	}
 	defer rows.Close()
 
-	r := &Row{rows: rows, err: err, Mapper: s.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: s.GetDB().Mapper()}
 	return r.SliceScan()
 }
 
@@ -907,7 +909,7 @@ func (s *read) Slices(ctx context.Context) ([][]any, error) {
 		return nil, err
 	}
 
-	rs := &Rows{Rows: rows, Mapper: s.x.Mapper()}
+	rs := &Rows{Rows: rows, Mapper: s.GetDB().Mapper()}
 	defer rs.Close()
 
 	dests := make([][]any, 0)
@@ -1051,7 +1053,7 @@ func (s *read) aggregateQuery(ctx context.Context, cols []dialect.Field, cond ..
 // buildFromClause 构建公共的 FROM + JOIN + WHERE 子句
 // 用于 Count / Sum / Avg / Max / Min 等聚合查询
 func (s *read) buildFromClause(cond []dialect.Condition) error {
-	d := s.x.Dialect()
+	d := s.GetDB().Dialect()
 	// FROM TABLE
 	if s.table == "" {
 		return Err_TableName
@@ -1101,7 +1103,7 @@ func (se *read) RawQueryMap(ctx context.Context, sqlStr string, args ...any) (ma
 	}
 	defer rows.Close()
 
-	r := &Row{rows: rows, err: err, Mapper: se.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: se.GetDB().Mapper()}
 	dest := make(map[string]any)
 	err = r.MapScan(dest)
 	if err != nil {
@@ -1118,7 +1120,7 @@ func (se *read) RawQuerySlice(ctx context.Context, sqlStr string, args ...any) (
 	}
 	defer rows.Close()
 
-	r := &Row{rows: rows, err: err, Mapper: se.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: se.GetDB().Mapper()}
 	return r.SliceScan()
 }
 
@@ -1143,6 +1145,6 @@ func (se *read) RawQueryStruct(ctx context.Context, dest any, sqlStr string, arg
 		vals := d.AssignPtrByColumns(cols...)
 		return rows.Scan(vals...)
 	}
-	r := &Row{rows: rows, err: err, Mapper: se.x.Mapper()}
+	r := &Row{rows: rows, err: err, Mapper: se.GetDB().Mapper()}
 	return r.scanAny(dest, false)
 }

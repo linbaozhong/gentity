@@ -1,6 +1,6 @@
 module tui
 
-go 1.26.4
+go 1.27.4
 
 require github.com/linbaozhong/gentity v0.10.73
 
