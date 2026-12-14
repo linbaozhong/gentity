@@ -44,7 +44,7 @@ type (
 	}
 )
 
-// SetExecuter 方法，用于设置执行器
+// SetDB 方法，用于设置执行器
 func (a *Model) SetDB(x base.Executer) {
 	a.x = x
 }
