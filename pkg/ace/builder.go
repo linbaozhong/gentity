@@ -451,11 +451,12 @@ func (o *orm) query(ctx context.Context) (*sql.Rows, error) {
 }
 
 func (o *orm) rows(ctx context.Context, sqlStr string, params ...any) (*sql.Rows, error) {
-	if o.debug || (o.GetDB() != nil && o.GetDB().Debug()) {
+	x := o.GetDB()
+	if o.debug || (x != nil && x.Debug()) {
 		log.Info(o.String())
 		return &sql.Rows{}, Err_ToSql
 	}
-	stmt, err := o.GetDB().PrepareContext(ctx, sqlStr)
+	stmt, err := x.PrepareContext(ctx, sqlStr)
 	if err != nil {
 		return nil, err
 	}
@@ -466,11 +467,12 @@ func (o *orm) rows(ctx context.Context, sqlStr string, params ...any) (*sql.Rows
 }
 
 func (o *orm) row(ctx context.Context, sqlStr string, params ...any) (*sql.Row, error) {
-	if o.debug || (o.GetDB() != nil && o.GetDB().Debug()) {
+	x := o.GetDB()
+	if o.debug || (x != nil && x.Debug()) {
 		log.Info(o.String())
 		return &sql.Row{}, Err_ToSql
 	}
-	stmt, err := o.GetDB().PrepareContext(ctx, sqlStr)
+	stmt, err := x.PrepareContext(ctx, sqlStr)
 	if err != nil {
 		return nil, err
 	}
