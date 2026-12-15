@@ -3,6 +3,8 @@ package ace
 import (
 	"context"
 	"database/sql"
+	"sync"
+
 	"github.com/bradfitz/gomemcache/memcache"
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/ace/reflectx"
@@ -10,7 +12,6 @@ import (
 	"github.com/linbaozhong/gentity/pkg/cachego/mmap"
 	"github.com/linbaozhong/gentity/pkg/cachego/redis"
 	"golang.org/x/sync/singleflight"
-	"sync"
 
 	"github.com/linbaozhong/gentity/pkg/cachego"
 	"github.com/linbaozhong/gentity/pkg/log"

@@ -14,7 +14,9 @@
 
 package ace
 
-import "github.com/linbaozhong/gentity/pkg/ace/dialect"
+import (
+	"github.com/linbaozhong/gentity/pkg/ace/dialect"
+)
 
 // Table 设置表名
 func (s *DB) Table(a any, as ...string) Builder {

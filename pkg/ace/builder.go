@@ -54,7 +54,7 @@ type (
 	}
 	orm struct {
 		pool.Model
-		// x          base.Executer
+		x          base.Executer
 		paramIndex uint16 // 参数索引计数器
 		table      string
 		// join         [][3]string
@@ -93,7 +93,7 @@ var (
 func newOrm(x ...base.Executer) *orm {
 	obj := ormPool.Get()
 	if len(x) > 0 {
-		obj.SetDB(x[0])
+		obj.x = x[0]
 	}
 	return obj
 }
@@ -104,7 +104,7 @@ func (o *orm) Free() {
 		return
 	}
 
-	if o.debug || (o.GetDB() != nil && o.GetDB().Debug()) {
+	if o.debug || (o.x != nil && o.x.Debug()) {
 		log.Info(o.String())
 	}
 
@@ -112,7 +112,7 @@ func (o *orm) Free() {
 }
 
 func (o *orm) Reset() {
-	o.SetDB(nil)
+	o.x = nil
 	o.table = ""
 	o.paramIndex = 0
 	o.cols = o.cols[:0]   // []dialect.Field{} // o.cols[:0]
@@ -141,16 +141,16 @@ func (o *orm) String() string {
 	return fmt.Sprintf("%s  %v \n", o.command.String(), o.mergeParams())
 }
 
-// // SetDB 设置 orm 对象的数据库连接。
-// func (o *orm) SetDB(x base.Executer) Builder {
-// 	o.x = x
-// 	return o
-// }
-//
-// // GetDB 获取 orm 对象的数据库连接。
-// func (o *orm) GetDB() base.Executer {
-// 	return o.x
-// }
+// SetDB 设置 orm 对象的数据库连接。
+func (o *orm) SetDB(x base.Executer) Builder {
+	o.x = x
+	return o
+}
+
+// GetDB 获取 orm 对象的数据库连接。
+func (o *orm) GetDB() base.Executer {
+	return o.x
+}
 
 // Table 设置 orm 对象的表名。
 // 如果 a 是字符串，代表数据库表名
@@ -205,7 +205,7 @@ func (o *orm) Set(fns ...dialect.Setter) Builder {
 	tmpExprCols := make([]expr, len(o.exprCols), len(o.exprCols)+l)
 	copy(tmpExprCols, o.exprCols)
 
-	d := o.GetDB().Dialect()
+	d := o.x.Dialect()
 	for _, fn := range fns {
 		c, val, op := fn()
 		if e, ok := val.(error); ok {
@@ -244,7 +244,7 @@ func (o *orm) SetExpr(fns ...dialect.Setter) Builder {
 	tmpExprCols := make([]expr, len(o.exprCols), len(o.exprCols)+l)
 	copy(tmpExprCols, o.exprCols)
 
-	d := o.GetDB().Dialect()
+	d := o.x.Dialect()
 	for _, fn := range fns {
 		ex, val, e := dialect.ParseSetter(fn, &o.paramIndex, d)
 		if e != nil {
@@ -334,7 +334,7 @@ func (o *orm) mergeParams() []any {
 
 // parse
 func (o *orm) parse() (strings.Builder, []any, error) {
-	d := o.GetDB().Dialect()
+	d := o.x.Dialect()
 	o.command.Reset()
 	o.command.WriteString("SELECT ")
 
@@ -451,7 +451,7 @@ func (o *orm) query(ctx context.Context) (*sql.Rows, error) {
 }
 
 func (o *orm) rows(ctx context.Context, sqlStr string, params ...any) (*sql.Rows, error) {
-	x := o.GetDB()
+	x := o.x
 	if o.debug || (x != nil && x.Debug()) {
 		log.Info(o.String())
 		return &sql.Rows{}, Err_ToSql
@@ -467,7 +467,7 @@ func (o *orm) rows(ctx context.Context, sqlStr string, params ...any) (*sql.Rows
 }
 
 func (o *orm) row(ctx context.Context, sqlStr string, params ...any) (*sql.Row, error) {
-	x := o.GetDB()
+	x := o.x
 	if o.debug || (x != nil && x.Debug()) {
 		log.Info(o.String())
 		return &sql.Row{}, Err_ToSql

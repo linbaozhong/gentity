@@ -49,9 +49,9 @@ type SelectBuilder interface {
 	//   - 如果 Builder 已有 DB 连接，SetDB 会覆盖原有连接
 	//   - 确保传入的 DB 对象是有效的、已连接的实例
 	//   - 该方法主要用于灵活的场景，通常建议在 ace.New() 时直接传入 DB
-	// SetDB(d base.Executer) Builder
-	// // GetDB 获取当前数据库连接对象
-	// GetDB() base.Executer
+	SetDB(d base.Executer) Builder
+	// GetDB 获取当前数据库连接对象
+	GetDB() base.Executer
 	// Table 设置查询的表名或数据源
 	//
 	// 该方法是构建 SQL 查询的起点，用于指定要查询的数据来源。
