@@ -19,7 +19,6 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/linbaozhong/gentity/pkg/ace/base"
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/log"
 )
@@ -163,7 +162,7 @@ type UpdateBuilder interface {
 	//   - 建议在调用 Update() 之前设置 Where 条件，避免全表更新
 	//   - 如果使用 Struct 方法，bean 必须实现 dialect.Modeler 接口
 	//   - BatchStruct 内部会使用事务处理，不建议在外部事务中调用
-	Update(...base.Executer) Updater
+	Update(...Executer) Updater
 }
 
 type Updater interface {
@@ -407,7 +406,7 @@ type expr struct {
 }
 
 // Update 更新器
-func (o *orm) Update(x ...base.Executer) Updater {
+func (o *orm) Update(x ...Executer) Updater {
 	if len(x) > 0 {
 		o.x = x[0]
 	}
@@ -459,7 +458,7 @@ func (u *update) Exec(ctx context.Context) (sql.Result, error) {
 	// 只返回SQL语句，不执行
 	if u.debug || u.x.Debug() {
 		log.Info(u.String())
-		return &base.noRows{}, Err_ToSql
+		return &noRows{}, Err_ToSql
 	}
 
 	stmt, err := u.x.PrepareContext(ctx, u.command.String())
@@ -534,7 +533,7 @@ func (u *update) Struct(ctx context.Context, bean dialect.Modeler) (sql.Result, 
 	// 只返回SQL语句，不执行
 	if u.debug || u.x.Debug() {
 		log.Info(u.String())
-		return &base.noRows{}, Err_ToSql
+		return &noRows{}, Err_ToSql
 	}
 
 	stmt, err := u.x.PrepareContext(ctx, u.command.String())
@@ -616,7 +615,7 @@ func (u *update) BatchStruct(ctx context.Context, beans ...dialect.Modeler) (sql
 	// 只返回SQL语句，不执行
 	if u.debug || u.x.Debug() {
 		log.Info(u.String())
-		return &base.noRows{}, Err_ToSql
+		return &noRows{}, Err_ToSql
 	}
 
 	// 启动事务批量执行更新

@@ -23,7 +23,6 @@ import (
 	"{{.ModulePath}}/define/table/tbl{{lower .Relation.Type}}"
 {{- end}}
 	"github.com/linbaozhong/gentity/pkg/ace"
-	"github.com/linbaozhong/gentity/pkg/ace/base"
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/ace/pool"
 	"github.com/linbaozhong/gentity/pkg/types"
@@ -31,7 +30,7 @@ import (
 
 type {{$structNameLower}} struct {
 	pool.Model
-	x    base.Executer
+	x    ace.Executer
 	toSql bool
 {{- if .HasCache}}
 	cache cachego.Cache
@@ -49,7 +48,7 @@ var(
 // New 实例化{{$structNameLower}}
 // exec: 执行器，用于执行sql语句，如：db,tx
 // 如果不传入，则使用默认的db
-func {{$structName}}(x base.Executer) *{{$structNameLower}} {
+func {{$structName}}(x ace.Executer) *{{$structNameLower}} {
 	_obj := {{$structNameLower}}Pool.Get()
 	_obj.x = x
 {{- if .HasCache}}

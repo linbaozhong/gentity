@@ -19,8 +19,6 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/linbaozhong/gentity/pkg/ace/base"
-
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 )
 
@@ -49,9 +47,9 @@ type SelectBuilder interface {
 	//   - 如果 Builder 已有 DB 连接，SetDB 会覆盖原有连接
 	//   - 确保传入的 DB 对象是有效的、已连接的实例
 	//   - 该方法主要用于灵活的场景，通常建议在 ace.New() 时直接传入 DB
-	SetDB(d base.Executer) Builder
+	SetDB(d Executer) Builder
 	// GetDB 获取当前数据库连接对象
-	GetDB() base.Executer
+	GetDB() Executer
 	// Table 设置查询的表名或数据源
 	//
 	// 该方法是构建 SQL 查询的起点，用于指定要查询的数据来源。
@@ -706,7 +704,7 @@ type SelectBuilder interface {
 	//   - Select() 会锁定当前的查询配置，后续的修改不会影响本次查询
 	//   - 每次调用 Select() 都会创建一个新的 Selecter 实例
 	//   - Selecter 执行完成后会自动释放 Builder 资源
-	Select(...base.Executer) Selecter
+	Select(...Executer) Selecter
 }
 
 type Selecter interface {
@@ -751,7 +749,7 @@ type read struct {
 }
 
 // Select 创建查询器
-func (o *orm) Select(x ...base.Executer) Selecter {
+func (o *orm) Select(x ...Executer) Selecter {
 	if len(x) > 0 {
 		o.SetDB(x[0])
 	}

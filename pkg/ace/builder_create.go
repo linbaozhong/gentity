@@ -19,7 +19,6 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/linbaozhong/gentity/pkg/ace/base"
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/log"
 )
@@ -75,7 +74,7 @@ type CreateBuilder interface {
 	//
 	//   // 方式3: 批量插入
 	//   db.Table("users").Create().BatchStruct(ctx, &user1, &user2)
-	Create(...base.Executer) Creater
+	Create(...Executer) Creater
 
 	// Insert 创建插入器（Create 的别名方法）
 	//
@@ -91,7 +90,7 @@ type CreateBuilder interface {
 	//
 	// 使用示例:
 	//   db.Table("users").Insert().Struct(ctx, &user)
-	Insert(...base.Executer) Creater
+	Insert(...Executer) Creater
 }
 
 type Creater interface {
@@ -155,7 +154,7 @@ type create struct {
 	*orm
 }
 
-func (o *orm) Insert(x ...base.Executer) Creater {
+func (o *orm) Insert(x ...Executer) Creater {
 	if len(x) > 0 {
 		o.x = x[0]
 	}
@@ -165,7 +164,7 @@ func (o *orm) Insert(x ...base.Executer) Creater {
 }
 
 // Create 创建插入器
-func (o *orm) Create(x ...base.Executer) Creater {
+func (o *orm) Create(x ...Executer) Creater {
 	if len(x) > 0 {
 		o.x = x[0]
 	}
@@ -276,7 +275,7 @@ func (c *create) Struct(ctx context.Context, bean dialect.Modeler) (sql.Result, 
 	// 只返回SQL语句，不执行
 	if c.debug || c.x.Debug() {
 		log.Info(c.String())
-		return &base.noRows{}, Err_ToSql
+		return &noRows{}, Err_ToSql
 	}
 
 	// 执行SQL语句

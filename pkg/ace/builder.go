@@ -21,8 +21,6 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/linbaozhong/gentity/pkg/ace/base"
-
 	"github.com/linbaozhong/gentity/pkg/ace/dialect"
 	"github.com/linbaozhong/gentity/pkg/ace/pool"
 	"github.com/linbaozhong/gentity/pkg/log"
@@ -54,7 +52,7 @@ type (
 	}
 	orm struct {
 		pool.Model
-		x          base.Executer
+		x          Executer
 		paramIndex uint16 // 参数索引计数器
 		table      string
 		// join         [][3]string
@@ -90,7 +88,7 @@ var (
 	})
 )
 
-func newOrm(x ...base.Executer) *orm {
+func newOrm(x ...Executer) *orm {
 	obj := ormPool.Get()
 	if len(x) > 0 {
 		obj.x = x[0]
@@ -142,13 +140,13 @@ func (o *orm) String() string {
 }
 
 // SetDB 设置 orm 对象的数据库连接。
-func (o *orm) SetDB(x base.Executer) Builder {
+func (o *orm) SetDB(x Executer) Builder {
 	o.x = x
 	return o
 }
 
 // GetDB 获取 orm 对象的数据库连接。
-func (o *orm) GetDB() base.Executer {
+func (o *orm) GetDB() Executer {
 	return o.x
 }
 
