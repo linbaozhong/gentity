@@ -2,7 +2,7 @@ module tui
 
 go 1.27.4
 
-require github.com/linbaozhong/gentity v0.10.86
+require github.com/linbaozhong/gentity v0.10.87
 
 require (
 	filippo.io/edwards25519 v1.1.1 // indirect
